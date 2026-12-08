@@ -192,7 +192,7 @@ def resolve_auto_candidates(
         except Exception:  # noqa: BLE001
             return 0.0
 
-    scored: list[tuple[float, str, str]] = []
+    scored: list[tuple[int, float, str, str]] = []
     taken: dict[str, int] = {}
     for entry, intersect, score in ranked:
         provider_ids = entry.get("provider_ids") or {}
@@ -213,9 +213,12 @@ def resolve_auto_candidates(
                 ):
                     continue
             taken[provider_name] = taken.get(provider_name, 0) + 1
-            scored.append((score - latency_penalty(provider_name), own_id, provider_name))
-    scored.sort(key=lambda t: -t[0])
-    out: list[tuple[str, str]] = [(mid, name) for _, mid, name in scored]
+            # Rows the entry filter selected (the promo lane) outrank every
+            # other row whatever their score; score orders within a tier.
+            tier = 0 if entry_filter is not None and entry_filter(entry) else 1
+            scored.append((tier, score - latency_penalty(provider_name), own_id, provider_name))
+    scored.sort(key=lambda t: (t[0], -t[1]))
+    out: list[tuple[str, str]] = [(mid, name) for _, _, mid, name in scored]
     if out:
         logger.debug(
             "auto-model: %d candidates, leading with %s via %s",

@@ -106,6 +106,21 @@ class TestPreset:
         assert cands[0] == ("promo-x", "groq")
         assert ("nim-best", "nvidia_nim") in cands and ("groq-best", "groq") in cands
 
+    def test_filtered_rows_outrank_a_far_more_popular_model(self, monkeypatch):
+        # Popularity can dwarf the promo bonus; the filter must still win.
+        from freeride.core.auto_model import resolve_auto_candidates
+
+        monkeypatch.setattr("freeride.core.auto_model._provider_keys", lambda n: ["k"])
+        monkeypatch.setattr("freeride.core.auto_model.KeyCooldown.shared", lambda *a, **k: type("C", (), {"available_keys": lambda self, p, keys: list(keys)})())
+        groq, nim = _Stub("groq"), _Stub("nvidia_nim")
+        catalog = [
+            {"id": "famous", "available_providers": ["groq", "nvidia_nim"], "provider_ids": {"groq": "famous", "nvidia_nim": "famous"}},
+            {"id": "promo-x", "available_providers": ["nvidia_nim"], "provider_ids": {"nvidia_nim": "promo-x"}, "promo": {"free_until": "2099-01-01T00:00:00Z"}},
+        ]
+        cands = resolve_auto_candidates([groq, nim], catalog, leaderboard={"famous": 10**9}, health_cache={}, entry_filter=promo_only)
+        assert cands[0] == ("promo-x", "nvidia_nim")
+        assert ("famous", "groq") in cands
+
     def test_filter_and_score_bonus(self):
         plain = {"id": "a", "available_providers": ["groq"]}
         promo = {"id": "b", "available_providers": ["groq"], "promo": {"free_until": "2099-01-01T00:00:00Z"}}
