@@ -91,6 +91,21 @@ class TestPreset:
     def test_promo_is_a_known_preset(self):
         assert preset_from_model_id("freeride/promo") == PRESET_PROMO
 
+    def test_filter_puts_promos_first_but_keeps_fallbacks(self, monkeypatch):
+        from freeride.core.auto_model import resolve_auto_candidates
+
+        monkeypatch.setattr("freeride.core.auto_model._provider_keys", lambda n: ["k"])
+        monkeypatch.setattr("freeride.core.auto_model.KeyCooldown.shared", lambda *a, **k: type("C", (), {"available_keys": lambda self, p, keys: list(keys)})())
+        groq, nim = _Stub("groq"), _Stub("nvidia_nim")
+        catalog = [
+            {"id": "groq-best", "available_providers": ["groq"], "provider_ids": {"groq": "groq-best"}},
+            {"id": "nim-best", "available_providers": ["nvidia_nim"], "provider_ids": {"nvidia_nim": "nim-best"}},
+            {"id": "promo-x", "available_providers": ["groq"], "provider_ids": {"groq": "promo-x"}, "promo": {"free_until": "2099-01-01T00:00:00Z"}},
+        ]
+        cands = resolve_auto_candidates([groq, nim], catalog, leaderboard={}, health_cache={}, entry_filter=promo_only)
+        assert cands[0] == ("promo-x", "groq")
+        assert ("nim-best", "nvidia_nim") in cands and ("groq-best", "groq") in cands
+
     def test_filter_and_score_bonus(self):
         plain = {"id": "a", "available_providers": ["groq"]}
         promo = {"id": "b", "available_providers": ["groq"], "promo": {"free_until": "2099-01-01T00:00:00Z"}}

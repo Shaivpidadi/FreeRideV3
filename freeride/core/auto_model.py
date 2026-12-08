@@ -159,12 +159,15 @@ def resolve_auto_candidates(
         health_cache=health_cache or None,
     )
     if entry_filter is not None:
-        # A preset that narrows the catalog (freeride/promo) must never
-        # turn into a 503 when nothing matches today: fall back to the
-        # full ranking and say so.
+        # A preset that narrows the catalog (freeride/promo) puts the
+        # matching rows first but keeps the rest behind them: the primary
+        # pick is a promo, and every other provider in the chain still
+        # falls over to its own best model instead of being asked for a
+        # model it never listed. When nothing matches today the order is
+        # simply the full ranking, never a 503.
         narrowed = [t for t in ranked if entry_filter(t[0])]
         if narrowed:
-            ranked = narrowed
+            ranked = narrowed + [t for t in ranked if not entry_filter(t[0])]
         else:
             logger.info("auto-model: entry filter matched nothing; using the full ranking")
     if not ranked:
