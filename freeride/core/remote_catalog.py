@@ -12,14 +12,21 @@ Artifact (``schema`` 1)::
         "<provider>": {
           "free_ids": ["id", ...],            # optional roster override for spec providers
           "broken": {"<model>": {"status": "timeout", "since": "...", "latency_ms": 30000}},
-          "models": {"<model>": {"ok": true, "latency_ms": 2866, "tools": true, "context_length": 131072}}
+          "models": {"<model>": {"ok": true, "latency_ms": 2866, "tools": true, "context_length": 131072}},
+          "promos": [                         # limited-time free models (the promo lane)
+            {"model": "<id>", "free_until": "2026-12-15T00:00:00Z", "note": "launch week",
+             "source": "https://...", "tools": true, "context_length": 131072}
+          ]
         }
       }
     }
 
 Consumption is deliberately narrow: ``broken`` entries are merged into
 the model-health cache as ``remote_broken`` (24 h clock from ``since``),
-and ``free_ids`` can widen or narrow a spec provider's roster. Nothing
+``free_ids`` can widen or narrow a spec provider's roster, and ``promos``
+add models that are free only until a date: the gateway lists and routes
+to them while the clock says so, minus a safety margin, and drops them
+everywhere at once when it runs out. No release, no user action. Nothing
 about the user or their keys is sent: the fetch is a plain GET with the
 gateway version in the User-Agent. ``FREERIDE_REMOTE_CATALOG=0`` turns
 it off; ``FREERIDE_CATALOG_URL`` points it elsewhere.
@@ -46,6 +53,11 @@ REMOTE_BROKEN_TTL_SEC = 24 * 3600
 STALE_AFTER_SEC = 48 * 3600
 REFRESH_INTERVAL_SEC = 6 * 3600
 MAX_BYTES = 512 * 1024
+# A promo stops being routed this long BEFORE its stated end. Launch
+# posts rarely say which timezone "December 15" is in; half a day covers
+# every one of them, and a model that is free for 11 more hours is not
+# worth a surprise bill.
+PROMO_SAFETY_MARGIN_SEC = 12 * 3600
 
 
 def enabled() -> bool:
@@ -172,6 +184,63 @@ def free_ids_override(provider: str, catalog: dict | None = None) -> frozenset[s
     return None
 
 
+def _promo_row(provider: str, raw: Any) -> dict | None:
+    """Validate one promo row from the catalog or the promos file."""
+    if not isinstance(raw, dict):
+        return None
+    model = raw.get("model")
+    until = _parse_iso(raw.get("free_until"))
+    if not isinstance(model, str) or not model or until is None:
+        return None
+    row = {
+        "provider": provider,
+        "model": model,
+        "free_until": raw.get("free_until"),
+        "free_until_ts": until,
+        "note": str(raw.get("note") or ""),
+        "source": str(raw.get("source") or ""),
+        "tools": bool(raw.get("tools", True)),
+        "context_length": int(raw.get("context_length") or 0),
+    }
+    return row
+
+
+def active_promos(catalog: dict | None = None, *, now: float | None = None) -> dict[str, list[dict]]:
+    """``{provider: [promo, ...]}`` for every promo still inside its
+    window, the safety margin already applied. Expired rows are gone
+    from the result, so callers never see a model past its date."""
+    doc = catalog if catalog is not None else load_remote_catalog()
+    current = time.time() if now is None else now
+    out: dict[str, list[dict]] = {}
+    for provider, block in (doc.get("providers") or {}).items():
+        for raw in ((block or {}).get("promos") or []):
+            row = _promo_row(provider, raw)
+            if row is None:
+                continue
+            if current >= row["free_until_ts"] - PROMO_SAFETY_MARGIN_SEC:
+                continue
+            out.setdefault(provider, []).append(row)
+    return out
+
+
+def load_promos_file(path: Path) -> dict[str, list[dict]]:
+    """Read the maintainers' ``promos.json``: ``{"<provider>": [rows]}``.
+    Raises ``ValueError`` on a malformed row so a typo never publishes."""
+    doc = json.loads(path.read_text())
+    if not isinstance(doc, dict):
+        raise ValueError(f"{path}: top level must be an object keyed by provider")
+    out: dict[str, list[dict]] = {}
+    for provider, rows in doc.items():
+        if not isinstance(rows, list):
+            raise ValueError(f"{path}: {provider!r} must map to a list of promo rows")
+        for raw in rows:
+            row = _promo_row(str(provider), raw)
+            if row is None:
+                raise ValueError(f"{path}: {provider!r} has a row without a model id or a parseable free_until: {raw!r}")
+            out.setdefault(str(provider), []).append(row)
+    return out
+
+
 # ─── publishing ───────────────────────────────────────────────────────
 
 
@@ -187,6 +256,8 @@ def build_artifact(
     *,
     generated_by: str,
     rosters: dict[str, list[str]] | None = None,
+    promos: dict[str, list[dict]] | None = None,
+    now: float | None = None,
 ) -> dict:
     """Turn an audit (``provider::model`` → HealthEntry) plus each
     provider's listed models into the published artifact. Key-level
@@ -214,6 +285,15 @@ def build_artifact(
             row["context_length"] = int(m.context_length or 0)
     for provider, ids in (rosters or {}).items():
         providers.setdefault(provider, {"broken": {}, "models": {}})["free_ids"] = list(ids)
+    current = time.time() if now is None else now
+    for provider, rows in (promos or {}).items():
+        live = [
+            {k: r[k] for k in ("model", "free_until", "note", "source", "tools", "context_length")}
+            for r in rows
+            if r.get("free_until_ts", 0) > current  # expired rows never leave the publisher
+        ]
+        if live:
+            providers.setdefault(provider, {"broken": {}, "models": {}})["promos"] = live
     return {"schema": 1, "generated_at": now_iso, "generated_by": generated_by, "providers": providers}
 
 

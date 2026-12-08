@@ -17,7 +17,7 @@ smart routing is a strict superset, never a hard dependency.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Callable
 
 from freeride.core.cooldown import KeyCooldown
 from freeride.core.provider_env import all_keys_for
@@ -63,6 +63,7 @@ def resolve_auto_model(
     *,
     leaderboard: dict[str, int] | None = None,
     health_cache: dict[str, Any] | None = None,
+    entry_filter: Callable[[dict[str, Any]], bool] | None = None,
 ) -> tuple[str | None, str | None]:
     """Pick (model_id, provider_name) for an ``auto`` request.
 
@@ -99,7 +100,12 @@ def resolve_auto_model(
         health_cache = load_cache()  # may be {} — that's fine, equivalent to no filter
 
     candidates = resolve_auto_candidates(
-        providers, catalog, leaderboard=leaderboard, health_cache=health_cache, per_provider=1
+        providers,
+        catalog,
+        leaderboard=leaderboard,
+        health_cache=health_cache,
+        per_provider=1,
+        entry_filter=entry_filter,
     )
     if not candidates:
         return None, None
@@ -116,6 +122,7 @@ def resolve_auto_candidates(
     leaderboard: dict[str, int] | None = None,
     health_cache: dict[str, Any] | None = None,
     per_provider: int = DEFAULT_CANDIDATES_PER_PROVIDER,
+    entry_filter: Callable[[dict[str, Any]], bool] | None = None,
 ) -> list[tuple[str, str]]:
     """Ranked ``[(model_id, provider_name), ...]`` for an ``auto`` request:
     up to ``per_provider`` models on **each** available provider, in
@@ -151,6 +158,15 @@ def resolve_auto_candidates(
         leaderboard,
         health_cache=health_cache or None,
     )
+    if entry_filter is not None:
+        # A preset that narrows the catalog (freeride/promo) must never
+        # turn into a 503 when nothing matches today: fall back to the
+        # full ranking and say so.
+        narrowed = [t for t in ranked if entry_filter(t[0])]
+        if narrowed:
+            ranked = narrowed
+        else:
+            logger.info("auto-model: entry filter matched nothing; using the full ranking")
     if not ranked:
         logger.info(
             "auto-model: catalog has %d entries but none overlap with available "

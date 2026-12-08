@@ -134,6 +134,9 @@ def fetch_leaderboard() -> dict[str, int]:
     return {}
 
 
+PROMO_BONUS = 10.0
+
+
 def score_model(
     entry: dict[str, Any],
     available_providers: list[str],
@@ -189,7 +192,11 @@ def score_model(
     headroom = 10.0 * len(available_providers)
     pop = leaderboard.get(entry.get("id", ""), 0)
     popularity = math.log10(pop + 1) * 5.0
-    return headroom + popularity
+    # A limited-time free model is usually a newer, stronger model on a
+    # quota nobody else is draining yet; worth one provider of headroom,
+    # not a forced pick. ``freeride/promo`` is the explicit opt-in.
+    promo = PROMO_BONUS if entry.get("promo") else 0.0
+    return headroom + popularity + promo
 
 
 def rank_catalog(

@@ -164,7 +164,8 @@ page view never sums anything. The site's live counter and the README headline u
 ## Live model catalog
 
 `GET /v1/catalog` serves the artifact that `freeride audit-models --publish` uploads
-(schema 1: `generated_at`, `providers.<name>.{broken,models,free_ids}`). Stored in the
+(schema 1: `generated_at`, `providers.<name>.{broken,models,free_ids,promos}`; a promo row
+needs a model id and a parseable `free_until` or the upload is refused with `invalid_promo`). Stored in the
 `STATS` KV namespace under `catalog:v1`, edge-cached for 5 minutes, with an ETag so
 gateways polling every few hours get a 304 when nothing changed. Nothing about the
 caller is recorded.

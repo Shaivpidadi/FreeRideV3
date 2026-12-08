@@ -37,6 +37,7 @@ PRESET_METADATA: dict[str, dict[str, Any]] = {
     "freeride/coding": {"context_window": 131072, "max_output_tokens": 8192, "supports_tool_use": True},
     "freeride/fast": {"context_window": 131072, "max_output_tokens": 8192, "supports_tool_use": True},
     "freeride/quality": {"context_window": 131072, "max_output_tokens": 8192, "supports_tool_use": True},
+    "freeride/promo": {"context_window": 131072, "max_output_tokens": 8192, "supports_tool_use": True},
     "auto": {"context_window": 131072, "max_output_tokens": 8192, "supports_tool_use": True},
 }
 

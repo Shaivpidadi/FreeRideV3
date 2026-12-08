@@ -6,6 +6,22 @@ versions follow [PEP 440](https://peps.python.org/pep-0440/).
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-08
+
+The promo lane: limited-time free models, on for exactly as long as they are free.
+
+### Added
+- Catalog rows `providers.<name>.promos` (`model`, `free_until`, `note`, `source`,
+  `tools`, `context_length`). While a promo's window is open the gateway lists it
+  in `/v1/models` (flagged `promo`), `freeride list` and `freeride catalog status`,
+  gives it a bonus in `auto`, and serves it as the whole menu for the new
+  `freeride/promo` preset (normal ranking when none is open, never a 503).
+  Routing stops 12 hours before `free_until`; nothing to update when it ends.
+- `freeride audit-models --promos PATH` publishes `docs/providers/promos.json`;
+  expired rows are dropped at publish time and malformed rows are refused by both
+  the publisher and the catalog service.
+- `docs/providers/promos.md`: how to add one and what to check first.
+
 ## [0.4.0a33] — 2026-11-16
 
 ### Fixed

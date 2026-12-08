@@ -35,7 +35,7 @@ _CACHE_KEY = "v1.models"
 def _model_to_openai_obj(provider_name: str, model: Any) -> dict[str, Any]:
     """Map a v3 Model dataclass to OpenAI's ``model`` object shape."""
     raw = getattr(model, "raw", {}) or {}
-    return {
+    obj = {
         "id": model.api_id,
         "object": "model",
         "created": int(raw.get("created", 0)) or 0,
@@ -43,6 +43,49 @@ def _model_to_openai_obj(provider_name: str, model: Any) -> dict[str, Any]:
         "context_length": model.context_length,
         "supported_parameters": list(model.supported_parameters or ()),
     }
+    promo = raw.get("freeride_promo")
+    if isinstance(promo, dict):
+        obj["promo"] = {
+            "provider": provider_name,
+            "free_until": promo.get("free_until"),
+            "note": promo.get("note", ""),
+            "source": promo.get("source", ""),
+        }
+    return obj
+
+
+def _promo_models(provider_name: str, listed: list[Any]) -> list[Any]:
+    """Limited-time free models the live catalog declares for this
+    provider (the promo lane), minus any the provider already lists.
+    ``active_promos`` has applied the safety margin, so an expired promo
+    is simply absent here and drops out of routing on the next catalog
+    rebuild."""
+    try:
+        from freeride.core.remote_catalog import active_promos
+
+        rows = active_promos().get(provider_name) or []
+    except Exception as e:  # noqa: BLE001 — promos are additive, never a failure
+        logger.debug("promos unavailable for %s: %s", provider_name, e)
+        return []
+    if not rows:
+        return []
+    from freeride.core.types import Model
+
+    have = {m.api_id for m in listed}
+    out: list[Any] = []
+    for row in rows:
+        if row["model"] in have:
+            continue
+        out.append(
+            Model(
+                api_id=row["model"],
+                provider=provider_name,
+                context_length=int(row.get("context_length") or 0),
+                supported_parameters=("tools",) if row.get("tools", True) else (),
+                raw={"freeride_promo": row},
+            )
+        )
+    return out
 
 
 def _key_for(provider: Provider) -> str | None:
@@ -83,6 +126,7 @@ async def _aggregate_models(
         except Exception as e:
             logger.warning("provider %s list_free_models failed: %s", p.name, e)
             continue
+        models = list(models) + _promo_models(p.name, list(models))
         for m in models:
             raw_entries.append((p.name, m))
 
@@ -127,6 +171,14 @@ async def _aggregate_models(
         if provider_name not in existing["available_providers"]:
             existing["available_providers"].append(provider_name)
         existing["provider_ids"].setdefault(provider_name, m.api_id)
+        promo = (getattr(m, "raw", {}) or {}).get("freeride_promo")
+        if isinstance(promo, dict) and "promo" not in existing:
+            existing["promo"] = {
+                "provider": provider_name,
+                "free_until": promo.get("free_until"),
+                "note": promo.get("note", ""),
+                "source": promo.get("source", ""),
+            }
     return list(groups.values())
 
 

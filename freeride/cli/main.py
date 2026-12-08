@@ -224,6 +224,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Publish the artifact to the catalog service (needs FREERIDE_ADMIN_TOKEN)",
     )
     p_audit.add_argument(
+        "--promos",
+        default=None,
+        metavar="PATH",
+        help="promos.json with limited-time free models to include in the artifact "
+             "(see docs/providers/promos.md); expired rows are dropped",
+    )
+    p_audit.add_argument(
         "--quiet",
         action="store_true",
         help="Only print the final summary line; suppress per-model rows",

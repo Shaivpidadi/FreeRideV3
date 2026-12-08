@@ -207,8 +207,11 @@ signed-by-TLS catalog from `api.free-ride.xyz/v1/catalog` shortly after start an
 six hours: which models our probes found broken in the last 24 h (skipped by `auto` and
 the presets), and roster updates for the spec-driven providers (Ollama Cloud's Free plan,
 NIM's allowlist) so a rotation doesn't need a release. The fetch is a plain GET with the
-gateway version; nothing about you is sent. `freeride catalog` shows what's loaded;
-`FREERIDE_REMOTE_CATALOG=0` turns it off. The catalog is produced by
+gateway version; nothing about you is sent. The catalog also carries the **promo lane**: models that a provider makes free for a
+launch week appear everywhere while the window is open, get a bonus in `auto` and are
+the whole menu for `freeride/promo`, and vanish 12 hours before the stated end with no
+update on your side ([how to add one](docs/providers/promos.md)). `freeride catalog`
+shows what's loaded; `FREERIDE_REMOTE_CATALOG=0` turns it off. The catalog is produced by
 `freeride audit-models --publish` from real probes, on a six-hourly schedule
 (`.github/workflows/catalog.yml`).
 

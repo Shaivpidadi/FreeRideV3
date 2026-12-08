@@ -263,10 +263,28 @@ def cmd_list(args) -> None:
     if len(models) > limit:
         print(f"\n... and {len(models) - limit} more. Use --limit to see more.")
     print(f"\nTotal free models available: {len(models)}")
+    _print_promos()
     print("\nCommands:")
     print("  freeride switch <model>      Set as primary model")
     print("  freeride switch <model> -f   Add to fallbacks only (keep current primary)")
     print("  freeride auto                Auto-select best model")
+
+
+def _print_promos() -> None:
+    """Limited-time free models from the live catalog, if any are open."""
+    try:
+        from freeride.core.remote_catalog import active_promos
+
+        promos = active_promos()
+    except Exception:  # noqa: BLE001
+        return
+    if not promos:
+        return
+    print("\nLimited-time free right now (model freeride/promo picks from these):")
+    for provider, rows in sorted(promos.items()):
+        for row in rows:
+            note = f"  {row['note']}" if row.get("note") else ""
+            print(f"  {provider}/{row['model']:<44} free until {row['free_until']}{note}")
 
 
 def cmd_switch(args) -> None:

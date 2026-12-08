@@ -910,6 +910,21 @@ export default {
           ) {
             return json({ ok: false, error: "invalid_catalog" }, 400);
           }
+          // Promo rows (limited-time free models) must carry a model id
+          // and a parseable end date, or gateways could route to a model
+          // with no expiry.
+          for (const block of Object.values(doc.providers)) {
+            const promos = block && block.promos;
+            if (promos === undefined) continue;
+            const bad =
+              !Array.isArray(promos) ||
+              promos.some(
+                (p) =>
+                  !p || typeof p.model !== "string" || !p.model ||
+                  typeof p.free_until !== "string" || Number.isNaN(Date.parse(p.free_until)),
+              );
+            if (bad) return json({ ok: false, error: "invalid_promo" }, 400);
+          }
           const normalized = JSON.stringify(doc);
           await env.STATS.put(CATALOG_KV_KEY, normalized);
           await caches.default.delete(CATALOG_CACHE_KEY);

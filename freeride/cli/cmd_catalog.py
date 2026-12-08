@@ -29,6 +29,13 @@ def cmd_catalog(args) -> int:
     rosters = [p for p, b in providers.items() if (b or {}).get("free_ids")]
     if rosters:
         print(f"  rosters   : {', '.join(sorted(rosters))}")
+    promos = remote_catalog.active_promos(doc)
+    if promos:
+        print("  promos    : limited-time free, routed until 12 h before the date")
+        for provider, rows in sorted(promos.items()):
+            for row in rows:
+                note = f" — {row['note']}" if row.get("note") else ""
+                print(f"              {provider}/{row['model']}  free until {row['free_until']}{note}")
     local = remote_catalog._read_local(remote_catalog.LOCAL_PATH) or {}
     if local.get("fetched_at"):
         print(f"  fetched   : {int((time.time() - float(local['fetched_at'])) / 60)} min ago")

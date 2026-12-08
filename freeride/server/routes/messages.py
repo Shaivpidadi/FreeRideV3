@@ -67,7 +67,7 @@ from freeride.core.failover import (
 )
 from freeride.core.health import sort_by_health
 from freeride.core.model_router import decide as decide_route
-from freeride.core.model_router import preset_provider_order
+from freeride.core.model_router import PRESET_PROMO, preset_provider_order, promo_only
 from freeride.core.provider import Provider
 from freeride.server.routes.models import get_or_fetch_catalog, invalidate_catalog
 
@@ -437,8 +437,11 @@ async def messages(request: Request):
         # on the pick falls over to a model the next provider actually
         # serves instead of re-sending the pick's id everywhere.
         catalog = await get_or_fetch_catalog(auto_resolution_providers, group=True)
+        # Only pass the filter when the promo preset asks for it, so the
+        # call shape for every other preset is unchanged.
+        filter_kw = {"entry_filter": promo_only} if decision.preset == PRESET_PROMO else {}
         resolved_id, resolved_provider = resolve_auto_model(
-            auto_resolution_providers, catalog
+            auto_resolution_providers, catalog, **filter_kw
         )
         if resolved_id is not None:
             try:
@@ -447,7 +450,7 @@ async def messages(request: Request):
                     if auto_resolution_providers is providers
                     else await get_or_fetch_catalog(providers, group=True)
                 )
-                candidates = resolve_auto_candidates(providers, full_catalog)
+                candidates = resolve_auto_candidates(providers, full_catalog, **filter_kw)
             except Exception:  # noqa: BLE001 — fallbacks are best-effort
                 candidates = []
             model_for = {p.name: [resolved_id] for p, _ in chain}

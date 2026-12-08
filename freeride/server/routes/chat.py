@@ -24,7 +24,7 @@ from freeride.core.auto_model import (
     is_auto_model,
     resolve_auto_candidates,
 )
-from freeride.core.model_router import preset_from_model_id, reorder_providers_for_preset
+from freeride.core.model_router import preset_from_model_id, reorder_providers_for_preset, PRESET_PROMO, promo_only
 from freeride.core.chat_schema import ChatRequest, ChatStreamEvent
 from freeride.core.cooldown import KeyCooldown
 from freeride.core.events import emit as emit_event
@@ -217,7 +217,9 @@ async def chat_completions(request: Request, body: ChatRequest):
     model_for: dict[str, list[str]] | dict[str, str] | None = None
     if is_auto_model(body.model):
         catalog = await get_or_fetch_catalog(providers, group=True)
-        candidates = resolve_auto_candidates(providers, catalog)
+        candidates = resolve_auto_candidates(
+            providers, catalog, entry_filter=promo_only if preset == PRESET_PROMO else None
+        )
         resolved_id, resolved_provider = candidates[0] if candidates else (None, None)
         if resolved_id is not None:
             if preset is not None:

@@ -79,6 +79,7 @@ _FX_PRESET_IDS = (
     "freeride/free",
     "freeride/fast",
     "freeride/quality",
+    "freeride/promo",
     "auto",
 )
 

@@ -124,8 +124,21 @@ def cmd_audit_models(args: argparse.Namespace) -> int:
             spec = getattr(p, "spec", None)
             if spec is not None and getattr(spec, "free_ids", None):
                 rosters[p.name] = sorted(m.api_id for m in models_by_provider[p.name])
+        promos = None
+        promos_path = getattr(args, "promos", None)
+        if promos_path:
+            from pathlib import Path as _P
+
+            from freeride.core.remote_catalog import load_promos_file
+
+            promos = load_promos_file(_P(promos_path))
+            print(f"promos: {sum(len(v) for v in promos.values())} row(s) from {promos_path}")
         artifact = build_artifact(
-            merged, models_by_provider, generated_by=f"freeride {__version__} audit-models", rosters=rosters
+            merged,
+            models_by_provider,
+            generated_by=f"freeride {__version__} audit-models",
+            rosters=rosters,
+            promos=promos,
         )
         if args.export:
             import json as _json

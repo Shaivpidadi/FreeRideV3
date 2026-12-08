@@ -34,8 +34,9 @@ PRESET_FREE = "free"
 PRESET_FAST = "fast"
 PRESET_QUALITY = "quality"
 PRESET_CODING = "coding"
+PRESET_PROMO = "promo"
 
-_KNOWN_PRESETS = {PRESET_FREE, PRESET_FAST, PRESET_QUALITY, PRESET_CODING}
+_KNOWN_PRESETS = {PRESET_FREE, PRESET_FAST, PRESET_QUALITY, PRESET_CODING, PRESET_PROMO}
 
 
 # Per-preset provider preference — ordered. Providers earlier in the
@@ -70,7 +71,15 @@ _PRESET_PROVIDER_PREFERENCE: dict[str, tuple[str, ...]] = {
     PRESET_FAST: ("groq", "cerebras", "sambanova", "nvidia_nim"),
     PRESET_QUALITY: ("openrouter", "gemini", "mistral", "sambanova", "huggingface", "groq"),
     PRESET_CODING: ("openrouter", "gemini", "mistral", "sambanova", "groq"),
+    # promo: no provider preference; the candidate filter (promo rows
+    # only, see auto_model.promo_only) is what makes it different.
+    PRESET_PROMO: (),
 }
+
+
+def promo_only(entry: dict) -> bool:
+    """Candidate filter for ``freeride/promo``: limited-time free rows."""
+    return bool(entry.get("promo"))
 
 
 def preset_from_model_id(model_id: str | None) -> str | None:

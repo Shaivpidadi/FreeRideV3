@@ -33,7 +33,8 @@ Architecture facts that matter for diagnosis:
   key is put on **cooldown**: rate limit → the provider's Retry-After, else
   60s; invalid/auth-rejected key → 5 min; daily quota exhausted → 60 min.
 - Model ids `freeride/coding` (the default `freeride bind fx` selects), `freeride/fast`,
-  `freeride/quality`, `freeride/free`, and `auto` are routing presets, not
+  `freeride/quality`, `freeride/free`, `freeride/promo` (limited-time free models from
+  the live catalog, if any are open), and `auto` are routing presets, not
   real models — the gateway picks a concrete free model per request.
   Concrete ids from the model list also work verbatim.
 - EVERY request carries an internal fallback LADDER: if the serving
