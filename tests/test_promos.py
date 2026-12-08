@@ -145,6 +145,17 @@ class TestRoute:
         assert r.json()["model"] == "launch-week-70b"
         assert groq.seen == ["launch-week-70b"]
 
+    def test_promo_on_a_later_provider_still_goes_first(self, monkeypatch, catalog_file):
+        # The promo sits on the second provider in health order; the chat
+        # route must not re-sort it behind the first provider's models.
+        catalog_file(_doc(nvidia_nim={"promos": [{"model": "nim-launch", "free_until": _iso(time.time() + 3 * DAY)}]}))
+        openrouter, nim = _Stub("openrouter"), _Stub("nvidia_nim")
+        client = self._client(monkeypatch, [openrouter, nim])
+        r = client.post("/v1/chat/completions", json={"model": "freeride/promo", "messages": [{"role": "user", "content": "hi"}]})
+        assert r.status_code == 200, r.text
+        assert r.json()["_freeride_provider"] == "nvidia_nim" and r.json()["model"] == "nim-launch"
+        assert openrouter.seen == []
+
     def test_expired_promo_is_absent_and_preset_falls_back(self, monkeypatch, catalog_file):
         catalog_file(_doc(groq={"promos": [{"model": "gone", "free_until": _iso(time.time() + 6 * HOUR)}]}))
         groq = _Stub("groq")

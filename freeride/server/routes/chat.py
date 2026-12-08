@@ -222,8 +222,10 @@ async def chat_completions(request: Request, body: ChatRequest):
         )
         resolved_id, resolved_provider = candidates[0] if candidates else (None, None)
         if resolved_id is not None:
-            if preset is not None:
+            if preset is not None and preset != PRESET_PROMO:
                 # A preset's provider preference outranks the score order.
+                # The promo preset has none: its promo rows stay first
+                # wherever they live.
                 position = {p.name: i for i, p in enumerate(providers)}
                 candidates.sort(key=lambda c: position.get(c[1], len(position)))
                 resolved_id, resolved_provider = candidates[0]
